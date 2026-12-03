@@ -1,0 +1,80 @@
+---
+import Layout from '../../../components/Layout.astro';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+<Layout title="Quick & Crash | Thiessen Labs" description="Explore an AI-assisted 3D reconstruction of Namco’s Quick & Crash arcade cabinet.">
+  <section class="project-intro shell">
+    <a class="back mono" href={base + '#work'}>All work</a>
+    <p class="eyebrow accent">Arcade preservation / 3D reconstruction</p>
+    <h1>Quick &amp; Crash<span>.</span></h1>
+    <p class="lede">An experiment in rebuilding a real arcade cabinet from a service manual and reference photos, with accuracy as the main test.</p>
+  </section>
+  <section class="shell" aria-labelledby="viewer-heading">
+    <div class="section-top"><h2 id="viewer-heading">Inspect the cabinet</h2><span class="mono muted">Interactive 3D</span></div>
+    <div class="model-stage">
+      <div class="model-shell" data-model={base + 'assets/quick-and-crash.glb'} data-poster={base + 'assets/cabinet.webp'}>
+        <img class="model-poster" src={base + 'assets/cabinet.webp'} width="820" height="820" alt="Angled view of the reconstructed arcade cabinet" />
+        <button class="button load-model" type="button" hidden>Load 3D model</button>
+      </div>
+    </div>
+    <div class="viewer-meta">
+      <p id="viewer-status" aria-live="polite">Load the interactive model to orbit and zoom.</p>
+      <button type="button" class="text-button" id="reset-view" hidden>Reset view</button>
+    </div>
+    <noscript><p>JavaScript is required for the interactive viewer. The preview image is shown above.</p></noscript>
+  </section>
+  <section class="shell case-study" aria-labelledby="case-heading">
+    <div><p class="eyebrow accent">Process</p><h2 id="case-heading">From references to reconstruction</h2></div>
+    <div>
+      <p>The brief was to match the original cabinet as closely as possible. Accuracy took priority over polish: the cabinet’s proportions, the target enclosure, the display, and the control pedestal all had to read as one machine.</p>
+      <p>I used the same reference material in an AI model comparison and limited each entry to one revision. This viewer shows one result from that experiment. It’s a reconstruction, not a verified dimensional scan or a playable game.</p>
+      <p class="credit">Original arcade machine by Namco. Independent, unofficial reconstruction.</p>
+    </div>
+  </section>
+</Layout>
+<script>
+  const shell = document.querySelector<HTMLElement>('.model-shell');
+  const load = document.querySelector<HTMLButtonElement>('.load-model');
+  const poster = document.querySelector<HTMLImageElement>('.model-poster');
+  const reset = document.querySelector<HTMLButtonElement>('#reset-view');
+  const status = document.querySelector<HTMLElement>('#viewer-status');
+  const orbit = '35deg 75deg 105%';
+  let viewer: (HTMLElement & { jumpCameraToGoal?: () => void }) | null = null;
+  if (shell && load && reset && status && poster) {
+    load.hidden = false;
+    load.addEventListener('click', async () => {
+      load.disabled = true;
+      status.textContent = 'Loading the 3D viewer…';
+      const fail = () => {
+        viewer?.remove(); viewer = null;
+        load.hidden = false; load.disabled = false; reset.hidden = true; poster.hidden = false;
+        status.textContent = 'The 3D viewer could not start. The cabinet preview is still available.';
+      };
+      try {
+        await import('@google/model-viewer');
+        viewer = document.createElement('model-viewer');
+        for (const [key, value] of Object.entries({
+          src: shell.dataset.model!, alt: 'Interactive model of the Quick and Crash arcade cabinet',
+          'camera-controls': '', 'camera-orbit': orbit, 'field-of-view': '32deg',
+          'touch-action': 'pan-y', 'interaction-prompt': 'none', exposure: '1.06',
+          'shadow-intensity': '0.65', loading: 'eager',
+        })) viewer.setAttribute(key, value);
+        const timer = window.setTimeout(fail, 30000);
+        viewer.addEventListener('load', () => {
+          window.clearTimeout(timer);
+          viewer?.classList.add('is-ready');
+          load.hidden = true; reset.hidden = false; poster.hidden = true;
+          status.textContent = 'Drag to orbit. Scroll or pinch to zoom.';
+        }, { once: true });
+        viewer.addEventListener('error', () => { window.clearTimeout(timer); fail(); }, { once: true });
+        shell.append(viewer);
+      } catch { fail(); }
+    });
+    reset.addEventListener('click', () => {
+      viewer?.setAttribute('camera-orbit', orbit);
+      viewer?.setAttribute('field-of-view', '32deg');
+      viewer?.setAttribute('camera-target', 'auto auto auto');
+      viewer?.jumpCameraToGoal?.();
+    });
+  }
+</script>
